@@ -45,7 +45,7 @@
 ## 自定义翻译与词典微调
 
 外置词典位于 `%USERPROFILE%\.antigravity-zh\dicts\`：
-- `00_community_zh.json` 与 `regex_rules.json`：默认采用 MIT 授权的 `yiheng8023/antigravity-chinese` 词库经清洗、严格锚定与去重合并生成；双击 **`update-dicts.bat`** 或执行 `node cli.mjs update-dicts` 可在线刷新（仅做纯 JSON 清洗解析，绝不执行任何外部脚本）。
+- `00_community_zh.json` 与 `regex_rules.json`：默认采用 MIT 授权的 `yiheng8023/antigravity-chinese` 词库经清洗、严格锚定与去重合并生成；本仓库已配置 GitHub Actions 每日定时自动巡检上游 MIT 词库，检测到新增或优化词条且通过全部自动化测试后会自动提交并发布新版 Release 压缩包，你也可以随时双击 **`update-dicts.bat`** 或执行 `node cli.mjs update-dicts` 在线刷新（仅做纯 JSON 清洗解析，绝不执行任何外部脚本）。
 - 如需在本机个人环境中补充更多社区词条，可执行 `node cli.mjs update-dicts --all-sources`：该模式额外合并 `qqxpee/antigravity2-cn` 与 `Silas-02/antigravity-desktop-cn` 的词条（重叠时以 MIT 词库优先），**仅写入你本机的 `%USERPROFILE%\.antigravity-zh\dicts\`**，不会修改本仓库，并在更新前自动备份上一版到 `%USERPROFILE%\.antigravity-zh\backups\00_community_zh.prev.json`。
 - `custom.json`：你的个人自定义翻译（优先级最高，执行 `patch`、`sync-dicts` 或 `update-dicts` 时**永远保留不覆盖**）。
 - `config.json`：可调整 `enabled`（开关）、`translateMenus`（是否翻译原生菜单与托盘）、`collectUntranslated`（设为 `true` 可自动把界面上尚未翻译的按钮/菜单英文收集到 `%USERPROFILE%\.antigravity-zh\untranslated.json`，方便你补全到 `custom.json`）。

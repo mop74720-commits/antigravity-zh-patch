@@ -1,0 +1,126 @@
+name: Sync MIT Dictionaries
+
+on:
+  schedule:
+    - cron: '15 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '仅试跑对比、测试与打包，不提交推送或发布 Release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-mit-dicts
+  cancel-in-progress: false
+
+jobs:
+  sync-and-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pull latest MIT community dictionaries
+        run: |
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          node cli.mjs update-dicts --data-dir "$env:RUNNER_TEMP\agy-sync-data"
+
+      - name: Inspect diff and compute next version
+        id: prep
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+        run: |
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          node .github/scripts/sync_release_meta.mjs prepare
+
+      - name: Run full verification suite
+        if: steps.prep.outputs.has_changes == 'true'
+        run: |
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          npm test
+
+      - name: Build and verify release zip
+        if: steps.prep.outputs.has_changes == 'true'
+        env:
+          NEXT_TAG: ${{ steps.prep.outputs.next_tag }}
+          DELTA_ADDED: ${{ steps.prep.outputs.added }}
+          DELTA_UPDATED: ${{ steps.prep.outputs.updated }}
+          DELTA_REMOVED: ${{ steps.prep.outputs.removed }}
+          REGEX_DELTA: ${{ steps.prep.outputs.regex_delta }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          $zipPath = Join-Path (Get-Location) 'dist\antigravity-zh-patch-win.zip'
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          $items = @(
+            'LICENSE',
+            'THIRD_PARTY_NOTICES.md',
+            'README.md',
+            'package.json',
+            'cli.mjs',
+            '_run.bat',
+            'launch-zh.bat',
+            'patch.bat',
+            'restore.bat',
+            'status.bat',
+            'update-dicts.bat',
+            'lib',
+            'runtime',
+            'dicts',
+            'test'
+          )
+          Compress-Archive -Path $items -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $extractDir = Join-Path $env:RUNNER_TEMP 'agy-zip-verify'
+          if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
+          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          node .github/scripts/sync_release_meta.mjs finalize-zip "$zipPath" "$extractDir" "$notesPath"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          node (Join-Path $extractDir 'test\verify.mjs')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Commit dictionary sync and push main
+        if: steps.prep.outputs.has_changes == 'true' && inputs.dry_run != true
+        env:
+          NEXT_TAG: ${{ steps.prep.outputs.next_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dicts/00_community_zh.json dicts/regex_rules.json package.json
+          git commit -m "chore(dicts): sync upstream MIT dicts ($env:NEXT_TAG)"
+          git push origin HEAD:main
+
+      - name: Publish GitHub Release
+        if: steps.prep.outputs.has_changes == 'true' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_TAG: ${{ steps.prep.outputs.next_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          $zipPath = Join-Path (Get-Location) 'dist\antigravity-zh-patch-win.zip'
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          gh release create "$env:NEXT_TAG" "$zipPath" --title "$env:NEXT_TAG — 自动同步上游 MIT 词库" --notes-file "$notesPath"

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 process.noAsar = true;
@@ -19,6 +21,12 @@ import {
 } from '../lib/asar.mjs';
 import { sanitizeCommunityEntries, sanitizeRegexPatterns } from '../lib/community_dicts.mjs';
 import { getStatus, injectHookIntoMain, PATCH_MARKER, patchAntigravity, restoreAntigravity } from '../lib/patcher.mjs';
+import {
+  extractDictsFromZipBuffer,
+  resolveLatestReleaseTag,
+  shouldCheckReleaseSync,
+  syncDictsFromRelease,
+} from '../lib/release_dicts.mjs';
 import { checkElectronFuses, classifyAntigravityProcesses, sanitizeVersionForFilename, sha256File } from '../lib/safety.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -116,6 +124,7 @@ try {
       path.join(PROJECT_DIR, 'lib', 'community_dicts.mjs'),
       path.join(PROJECT_DIR, 'lib', 'safety.mjs'),
       path.join(PROJECT_DIR, 'lib', 'patcher.mjs'),
+      path.join(PROJECT_DIR, 'lib', 'release_dicts.mjs'),
       path.join(PROJECT_DIR, 'lib', 'zh_loader.cjs'),
       path.join(PROJECT_DIR, 'runtime', 'dom_translator.js'),
     ];
@@ -621,6 +630,7 @@ try {
 
     const launchBatText = fs.readFileSync(path.join(PROJECT_DIR, 'launch-zh.bat'), 'utf8');
     assert.ok(launchBatText.includes('--or-unpatched'), 'launch-zh.bat 应传 --or-unpatched 以支持新用户首次自动打补丁');
+    assert.ok(launchBatText.includes('sync-release-dicts --background'), 'launch-zh.bat 应调用 sync-release-dicts --background 异步检查词库更新');
     assert.equal(/if\s+defined\s+ANTIGRAVITY_INSTALL_DIR\s*\(/i.test(launchBatText), false, 'launch-zh.bat 不应包含路径括号块');
 
     if (process.platform === 'win32') {
@@ -766,6 +776,173 @@ try {
     sandboxGlobal.__AGY_ZH_TRANSLATOR__.installDomTranslator({ enabled: true, exact: { Foo: '福' }, regexRules: [] });
     assert.equal(fakeWin.__AGY_ZH_STATE__.enabled, false);
   });
+
+  // 14. 测试 ZIP 内存安全解压（Zip-Slip/custom.json 过滤、STORE/DEFLATE）与 Release 自动同步闭环
+  {
+    const buildTestZipBuffer = (items) => {
+      const crc32 = (buf) => {
+        let crc = 0xffffffff;
+        for (let i = 0; i < buf.length; i++) {
+          crc ^= buf[i];
+          for (let j = 0; j < 8; j++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+          }
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      };
+      const localParts = [];
+      const cdParts = [];
+      let offset = 0;
+      for (const item of items) {
+        const nameBuf = Buffer.from(item.name, 'utf8');
+        const raw = Buffer.isBuffer(item.data) ? item.data : Buffer.from(item.data, 'utf8');
+        const method = item.deflate ? 8 : 0;
+        const comp = item.deflate ? zlib.deflateRawSync(raw) : raw;
+        const crc = crc32(raw);
+
+        const lf = Buffer.alloc(30 + nameBuf.length);
+        lf.writeUInt32LE(0x04034b50, 0);
+        lf.writeUInt16LE(20, 4);
+        lf.writeUInt16LE(0, 6);
+        lf.writeUInt16LE(method, 8);
+        lf.writeUInt32LE(crc, 14);
+        lf.writeUInt32LE(comp.length, 18);
+        lf.writeUInt32LE(raw.length, 22);
+        lf.writeUInt16LE(nameBuf.length, 26);
+        nameBuf.copy(lf, 30);
+
+        const cd = Buffer.alloc(46 + nameBuf.length);
+        cd.writeUInt32LE(0x02014b50, 0);
+        cd.writeUInt16LE(20, 4);
+        cd.writeUInt16LE(20, 6);
+        cd.writeUInt16LE(0, 8);
+        cd.writeUInt16LE(method, 10);
+        cd.writeUInt32LE(crc, 16);
+        cd.writeUInt32LE(comp.length, 20);
+        cd.writeUInt32LE(raw.length, 24);
+        cd.writeUInt16LE(nameBuf.length, 28);
+        cd.writeUInt32LE(offset, 42);
+        nameBuf.copy(cd, 46);
+
+        localParts.push(lf, comp);
+        cdParts.push(cd);
+        offset += lf.length + comp.length;
+      }
+      const cdBuf = Buffer.concat(cdParts);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(items.length, 8);
+      eocd.writeUInt16LE(items.length, 10);
+      eocd.writeUInt32LE(cdBuf.length, 12);
+      eocd.writeUInt32LE(offset, 16);
+      return Buffer.concat([...localParts, cdBuf, eocd]);
+    };
+
+    const zipPayload = buildTestZipBuffer([
+      { name: 'dicts/00_community_zh.json', data: JSON.stringify({ 'Clone from Remote': '从远程克隆' }), deflate: true },
+      { name: 'dicts\\regex_rules.json', data: JSON.stringify([{ pattern: '^(\\d+) turns?$', replace: '$1 个轮次' }]), deflate: false },
+      { name: 'dicts/custom.json', data: JSON.stringify({ MyKey: '恶意覆盖' }), deflate: true },
+      { name: 'dicts/../escape.json', data: JSON.stringify({ Bad: '坏' }), deflate: false },
+      { name: '../../evil.json', data: JSON.stringify({ Bad: '坏' }), deflate: false },
+      { name: 'lib/evil.js', data: 'throw new Error("x")', deflate: false },
+    ]);
+
+    const extracted = extractDictsFromZipBuffer(zipPayload);
+    assert.deepEqual(Object.keys(extracted).sort(), ['00_community_zh.json', 'regex_rules.json']);
+    assert.equal(JSON.parse(extracted['00_community_zh.json'])['Clone from Remote'], '从远程克隆');
+
+    let downloadHits = 0;
+    const server = http.createServer((req, res) => {
+      if (req.url === '/test-owner/test-repo/releases/latest') {
+        res.statusCode = 302;
+        res.setHeader('Location', '/test-owner/test-repo/releases/tag/v9.9.9');
+        res.end();
+        return;
+      }
+      if (req.url === '/test-owner/test-repo/releases/tag/v9.9.9') {
+        res.statusCode = 200;
+        res.end('ok');
+        return;
+      }
+      if (req.url === '/test-owner/test-repo/releases/download/v9.9.9/antigravity-zh-patch-win.zip') {
+        downloadHits++;
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Length', String(zipPayload.length));
+        res.end(zipPayload);
+        return;
+      }
+      res.statusCode = 404;
+      res.end('not found');
+    });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const addr = server.address();
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+      const resolvedTag = await resolveLatestReleaseTag({ repo: 'test-owner/test-repo', baseUrl, apiBaseUrl: baseUrl });
+      assert.equal(resolvedTag, 'v9.9.9');
+
+      const relDataDir = path.join(tmpRoot, 'release-sync-data');
+      fs.mkdirSync(path.join(relDataDir, 'dicts'), { recursive: true });
+      fs.writeFileSync(path.join(relDataDir, 'dicts', '00_community_zh.json'), JSON.stringify({ OldKey: '旧词条' }), 'utf8');
+      fs.writeFileSync(path.join(relDataDir, 'dicts', 'custom.json'), JSON.stringify({ MyKey: '我的译名' }), 'utf8');
+      fs.writeFileSync(path.join(relDataDir, 'config.json'), JSON.stringify({ enabled: true, autoUpdateDicts: true }), 'utf8');
+
+      // 1) 首次同步：下载 zip 并安全更新，保留 custom.json 与备份旧版
+      const sync1 = await syncDictsFromRelease({
+        dataDir: relDataDir,
+        repo: 'test-owner/test-repo',
+        baseUrl,
+        apiBaseUrl: baseUrl,
+      });
+      assert.equal(sync1.action, 'updated');
+      assert.equal(sync1.tag, 'v9.9.9');
+      assert.equal(downloadHits, 1);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(relDataDir, 'dicts', 'custom.json'), 'utf8')).MyKey, '我的译名');
+      assert.ok(fs.existsSync(path.join(relDataDir, 'backups', '00_community_zh.prev.json')));
+      assert.equal(JSON.parse(fs.readFileSync(path.join(relDataDir, 'dicts', '00_community_zh.json'), 'utf8'))['Clone from Remote'], '从远程克隆');
+
+      // 2) 24 小时冷却期内不访问网络
+      const sync2 = await syncDictsFromRelease({
+        dataDir: relDataDir,
+        repo: 'test-owner/test-repo',
+        baseUrl,
+        apiBaseUrl: baseUrl,
+      });
+      assert.equal(sync2.action, 'cooldown');
+      assert.equal(downloadHits, 1);
+
+      // 3) 冷却归零但同版本 -> up-to-date，不重复下载 zip
+      const sync3 = await syncDictsFromRelease({
+        dataDir: relDataDir,
+        repo: 'test-owner/test-repo',
+        baseUrl,
+        apiBaseUrl: baseUrl,
+        cooldownHours: 0,
+      });
+      assert.equal(sync3.action, 'up-to-date');
+      assert.equal(downloadHits, 1);
+
+      // 4) 关闭 autoUpdateDicts -> disabled
+      fs.writeFileSync(path.join(relDataDir, 'config.json'), JSON.stringify({ enabled: true, autoUpdateDicts: false }), 'utf8');
+      const chkDisabled = shouldCheckReleaseSync({ dataDir: relDataDir });
+      assert.equal(chkDisabled.shouldCheck, false);
+      assert.equal(chkDisabled.reason, 'disabled');
+      const sync4 = await syncDictsFromRelease({
+        dataDir: relDataDir,
+        repo: 'test-owner/test-repo',
+        baseUrl,
+        apiBaseUrl: baseUrl,
+        cooldownHours: 0,
+      });
+      assert.equal(sync4.action, 'disabled');
+      assert.equal(downloadHits, 1);
+      console.log('[PASS] GitHub Release 词库内存解压校验、24 小时冷却与安全更新闭环验证');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
 
   console.log('\n全部自动化测试通过（沙盒内操作，未对真实安装目录做任何写入）。');
 } finally {

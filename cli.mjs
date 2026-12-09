@@ -1,9 +1,12 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 // 当通过 Antigravity.exe (ELECTRON_RUN_AS_NODE=1) 运行时，关闭 Electron 对 .asar 文件的虚拟文件系统拦截
 process.noAsar = true;
 import { updateCommunityDicts } from './lib/community_dicts.mjs';
 import { getStatus, patchAntigravity, restoreAntigravity, syncRuntimeAndDicts } from './lib/patcher.mjs';
+import { shouldCheckReleaseSync, syncDictsFromRelease } from './lib/release_dicts.mjs';
 import { resolveDataDir } from './lib/safety.mjs';
 
 function parseArgs(argv) {
@@ -14,6 +17,10 @@ function parseArgs(argv) {
   let allSources = false;
   let localOnly = false;
   let orUnpatched = false;
+  let force = false;
+  let quiet = false;
+  let background = false;
+  let cooldownHours;
   let help = false;
 
   for (let i = 0; i < args.length; i++) {
@@ -34,6 +41,17 @@ function parseArgs(argv) {
       }
       dataDir = val;
       i++;
+    } else if (a === '--cooldown-hours') {
+      const val = args[i + 1];
+      if (!val || val.startsWith('-')) {
+        throw new Error('选项 --cooldown-hours 缺少数值参数');
+      }
+      const parsed = Number(val);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new Error(`选项 --cooldown-hours 参数无效：${val}`);
+      }
+      cooldownHours = parsed;
+      i++;
     } else if (a === '--all-sources') {
       allSources = true;
       localOnly = true;
@@ -41,6 +59,12 @@ function parseArgs(argv) {
       localOnly = true;
     } else if (a === '--or-unpatched') {
       orUnpatched = true;
+    } else if (a === '--force') {
+      force = true;
+    } else if (a === '--quiet') {
+      quiet = true;
+    } else if (a === '--background') {
+      background = true;
     } else if (a.startsWith('-')) {
       throw new Error(`未知选项：${a}（请使用 --help 查看支持的选项）`);
     } else {
@@ -48,7 +72,7 @@ function parseArgs(argv) {
     }
   }
 
-  return { command, installDir, dataDir, allSources, localOnly, orUnpatched, help };
+  return { command, installDir, dataDir, allSources, localOnly, orUnpatched, force, quiet, background, cooldownHours, help };
 }
 
 function printHelp() {
@@ -59,20 +83,25 @@ Antigravity 2.0 桌面端纯 DOM 汉化补丁工具
   node cli.mjs <command> [选项]
 
 命令：
-  status        查看安装版本、补丁状态、Fuse 校验与备份情况（默认，只读）
-  patch         备份原版 app.asar 并应用纯渲染层 DOM 汉化补丁（支持更新后重打）
-  restore       无损还原为官方原版 app.asar
-  sync-dicts    仅同步外置词典与运行时脚本到用户目录（无需重打 app.asar）
-  update-dicts  从 MIT 开源社区纯 JSON 词库同步翻译并同步到用户目录
-  check-update  检查是否因官方自动更新导致补丁失效（返回码 2 表示需重新 patch）
+  status              查看安装版本、补丁状态、Fuse 校验与备份情况（默认，只读）
+  patch               备份原版 app.asar 并应用纯渲染层 DOM 汉化补丁（支持更新后重打）
+  restore             无损还原为官方原版 app.asar
+  sync-dicts          仅同步外置词典与运行时脚本到用户目录（无需重打 app.asar）
+  update-dicts        从 MIT 开源社区纯 JSON 词库同步翻译并同步到用户目录
+  sync-release-dicts  从 GitHub Releases 自动检查并同步最新随包词典到用户目录
+  check-update        检查是否因官方自动更新导致补丁失效（返回码 2 表示需重新 patch）
 
 选项：
-  --install-dir <dir>   指定 Antigravity 安装目录
-  --data-dir <dir>      指定词典与备份目录（默认 ~/.antigravity-zh）
-  --all-sources         （仅 update-dicts）额外合并个人本地补充词库（仅写入用户目录）
-  --local-only          （仅 update-dicts）仅写入用户目录，不修改仓库 dicts/
-  --or-unpatched        （仅 check-update）未打补丁时同样返回退出码 2（供启动脚本使用）
-  -h, --help            显示帮助信息
+  --install-dir <dir>     指定 Antigravity 安装目录
+  --data-dir <dir>        指定词典与备份目录（默认 ~/.antigravity-zh）
+  --all-sources           （仅 update-dicts）额外合并个人本地补充词库（仅写入用户目录）
+  --local-only            （仅 update-dicts）仅写入用户目录，不修改仓库 dicts/
+  --or-unpatched          （仅 check-update）未打补丁时同样返回退出码 2（供启动脚本使用）
+  --force                 （仅 sync-release-dicts）忽略 24 小时冷却与同版本跳过，强制重下
+  --quiet                 （仅 sync-release-dicts）静默执行，不输出控制台文本
+  --background            （仅 sync-release-dicts）按冷却检查后在隐藏后台进程异步执行
+  --cooldown-hours <h>    （仅 sync-release-dicts）自定义检查冷却小时数（默认 24）
+  -h, --help              显示帮助信息
 
 界面快捷键（生效后）：
   Ctrl+Alt+L            实时切换「中文界面 / 原版英文界面」
@@ -165,6 +194,65 @@ async function main() {
     console.log('[成功] 已同步外置词典与运行时翻译引擎（custom.json 与 config.json 已保留）。');
     console.log(`词典目录: ${res.dictsDir}`);
     console.log(`同步文件: ${res.copiedDicts.join(', ')}`);
+    return;
+  }
+
+  if (opts.command === 'sync-release-dicts') {
+    if (opts.background) {
+      const check = shouldCheckReleaseSync({
+        dataDir: commonOpts.dataDir,
+        cooldownHours: opts.cooldownHours,
+        force: opts.force,
+      });
+      if (!check.shouldCheck) {
+        return;
+      }
+      const cliPath = fileURLToPath(import.meta.url);
+      const childArgs = [cliPath, 'sync-release-dicts', '--quiet'];
+      if (commonOpts.dataDir) childArgs.push('--data-dir', commonOpts.dataDir);
+      if (opts.force) childArgs.push('--force');
+      if (opts.cooldownHours !== undefined) childArgs.push('--cooldown-hours', String(opts.cooldownHours));
+      const child = spawn(process.execPath, childArgs, {
+        detached: true,
+        windowsHide: true,
+        stdio: 'ignore',
+        env: { ...process.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) },
+      });
+      child.unref();
+      return;
+    }
+
+    const res = await syncDictsFromRelease({
+      dataDir: commonOpts.dataDir,
+      cooldownHours: opts.cooldownHours,
+      force: opts.force,
+    });
+    if (opts.quiet) return;
+
+    if (res.action === 'disabled') {
+      console.log('[跳过] config.json 已设置 autoUpdateDicts=false，跳过从 Release 自动同步词库。');
+      return;
+    }
+    if (res.action === 'cooldown') {
+      console.log(`[跳过] 距离上次检查未超过冷却时间（当前已应用版本：${res.tag || '未知'}），传入 --force 可立即检查。`);
+      return;
+    }
+    if (res.action === 'up-to-date') {
+      console.log(`[最新] 本机词典已与最新 Release (${res.tag}) 保持一致。`);
+      return;
+    }
+
+    console.log(`[成功] 已从 GitHub Release (${res.tag}) 同步最新词典到 ${res.dataDir}！`);
+    console.log(`更新文件  : ${res.updatedFiles.join(', ')}`);
+    if (res.backupPath) {
+      console.log(`旧版备份  : ${res.backupPath}`);
+    }
+    if (res.allSourcesResult) {
+      console.log(
+        `个人扩展  : 已保留合并 --all-sources 补充词库（共 ${res.allSourcesResult.totalEntries} 条静态词条 / ${res.allSourcesResult.totalRegexRules} 条动态正则）`
+      );
+    }
+    console.log('提示: 无需重打 app.asar，在 Antigravity 中按 Ctrl+R 刷新或重启窗口即可生效。');
     return;
   }
 

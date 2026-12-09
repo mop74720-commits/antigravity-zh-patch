@@ -14,15 +14,21 @@ if errorlevel 1 goto :use_electron
 
 :use_node
 node "%~dp0cli.mjs" check-update --or-unpatched >nul 2>nul
-if errorlevel 3 goto :launch_gui
+if errorlevel 3 goto :launch_gui_node
 if errorlevel 2 node "%~dp0cli.mjs" patch >nul 2>nul
+
+:launch_gui_node
+node "%~dp0cli.mjs" sync-release-dicts --background >nul 2>nul
 goto :launch_gui
 
 :use_electron
 set "ELECTRON_RUN_AS_NODE=1"
 "%AGY_EXE%" "%~dp0cli.mjs" check-update --or-unpatched >nul 2>nul
-if errorlevel 3 goto :launch_gui
+if errorlevel 3 goto :launch_gui_electron
 if errorlevel 2 "%AGY_EXE%" "%~dp0cli.mjs" patch >nul 2>nul
+
+:launch_gui_electron
+"%AGY_EXE%" "%~dp0cli.mjs" sync-release-dicts --background >nul 2>nul
 
 :launch_gui
 set "ELECTRON_RUN_AS_NODE="

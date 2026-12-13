@@ -722,7 +722,12 @@ try {
         '$folder = (New-Object -ComObject Shell.Application).NameSpace($env:AGY_ZH_SHORTCUT_DIR);',
         '$folder.ParseName($env:TEST_LINK_NAME).GetLink.Path',
       ], { env: { ...env, TEST_LINK_NAME: path.basename(link) }, encoding: 'utf8' });
-      assert.equal(fs.realpathSync(target.trim()), fs.realpathSync(path.join(toolDir, 'launch-zh.bat')));
+      // Windows Shell 会展开 TEMP 中的 8.3 短路径。比较卷号和文件 ID，而不是路径拼写。
+      const fileId = (file) => {
+        const { dev, ino } = fs.statSync(file, { bigint: true });
+        return { dev, ino };
+      };
+      assert.deepEqual(fileId(target.trim()), fileId(path.join(toolDir, 'launch-zh.bat')));
       fs.writeFileSync(link, 'existing shortcut');
       assert.throws(create);
       assert.equal(fs.readFileSync(link, 'utf8'), 'existing shortcut');

@@ -1,60 +1,74 @@
-# Antigravity 2.0 桌面端纯渲染层中文补丁 (`antigravity-zh-patch`)
+# Antigravity 2.0 中文补丁 · Windows
+
+**设置一次，以后双击桌面的「Antigravity 中文版」就能用。** 无需另装 Node.js，也没有额外的常驻服务。客户端更新后，从这个快捷方式启动会自动检查，必要时重新应用汉化。
+
+[**下载 Windows 压缩包**](https://github.com/mop74720-commits/antigravity-zh-patch/releases/latest/download/antigravity-zh-patch-win.zip) · [版本记录](https://github.com/mop74720-commits/antigravity-zh-patch/releases) · [反馈漏译或问题](https://github.com/mop74720-commits/antigravity-zh-patch/issues)
 
 [![CI](https://github.com/mop74720-commits/antigravity-zh-patch/actions/workflows/ci.yml/badge.svg)](https://github.com/mop74720-commits/antigravity-zh-patch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-这是一个**零第三方依赖、完全可逆、支持版本更新自动检测与安全中止**的 Antigravity 2.0 桌面端纯前端 DOM 汉化补丁工具。
+## 第一次使用
 
-## 合规与安全设计原则
+1. **完整解压** `antigravity-zh-patch-win.zip` 到准备长期保留的文件夹。不要直接在压缩包里运行。
+2. **退出 Antigravity**，包括系统托盘里的图标。双击 `create-shortcut.bat`，在桌面创建「Antigravity 中文版」。这一步只创建快捷方式，不会改动客户端。
+3. **双击桌面快捷方式**。首次启动时，脚本会先备份原版、应用汉化，再打开客户端。以后照常双击即可。
 
-1. **绝不触碰后台服务与网络通信**
-   - 不修改 `language_server.exe` 与 `Antigravity.exe`。
-   - 不拦截、不劫持、不伪造任何网络请求、OAuth 凭据、gRPC 接口或遥测数据。
-2. **严格作用域隔离**
-   - 仅在 Electron 主入口（根据 `app.asar` 内 `package.json` 的 `main` 自动定位）注入一行安全加载器，在主窗口 `https://127.0.0.1:<port>/` 渲染层挂载 `MutationObserver`，且校验存在 `window.electronNative` / `window.nativeStorage`。
-   - 自动跳过 `<webview>` 浏览器标签页、代码块（`<pre>` / `<code>` / Monaco / xterm）、输入框与第三方网页，不影响开发预览与账号登录弹窗。
-3. **Electron ASAR Fuse 安全中止护栏**
-   - 打补丁前自动读取 `Antigravity.exe` 中的 Electron Fuse 标志位；如果未来官方版本启用了 `EnableEmbeddedAsarIntegrityValidation`，补丁会**直接中止且不改写任何文件**，绝不强行绕过校验。
-4. **可随时一键恢复官方原版**
-   - 打补丁前自动按版本号与 SHA-256 备份原版 `app.asar` 到 `%USERPROFILE%\.antigravity-zh\backups\`，随时执行 `restore.bat` 即可逐字节还原。
+不想创建快捷方式？直接双击 **`launch-zh.bat`**，效果相同。旧版压缩包如果没有 `create-shortcut.bat`，可以右键 `launch-zh.bat` →「发送到」→「桌面快捷方式」。
 
----
+> 桌面快捷方式（`.lnk`）指向解压目录里的启动脚本。移动文件夹后，请先将旧快捷方式改名，再重新创建。脚本不会覆盖同名快捷方式。
 
-## 快速使用
+## 日常使用
 
-> **下载与环境要求**：可直接前往 [Releases](https://github.com/mop74720-commits/antigravity-zh-patch/releases) 下载 `antigravity-zh-patch-win.zip` 并解压到任意英文路径使用。无需专门安装 Node.js！如果电脑没有 Node.js，双击 `.bat` 脚本会自动调用 Antigravity 2.0 内置运行时执行（也兼容直接用 Node.js 18+ 运行）。
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 临时对照英文原文 | 在窗口按 `Ctrl+Alt+L`，再按一次切回中文。只切换当前窗口的界面翻译，不卸载补丁。 |
+| 客户端更新后又变成英文 | 完全退出后，从「Antigravity 中文版」启动。若仍是英文，双击 `status.bat` 查看状态，再运行 `patch.bat` 查看具体提示。 |
+| 升级补丁工具 | 下载新版并完整解压，退出客户端后运行新版 `patch.bat`。如果换了目录，请重建快捷方式。自动词典更新不会升级脚本。 |
+| 还原原版 | 完全退出后双击 `restore.bat`，以后从 **Antigravity 原来的图标** 启动。再次使用中文快捷方式会重新应用汉化。 |
 
-### 1. 应用汉化补丁
-1. **完全退出 Antigravity 2.0 桌面端**（确认系统托盘图标也已退出）。
-2. 双击运行 **`patch.bat`**（或在终端执行 `node cli.mjs patch`）。
-3. 重新打开 Antigravity 2.0 即可看到中文界面。
+**找不到客户端？** 默认安装目录是 `%LOCALAPPDATA%\Programs\antigravity`。安装在其他位置时，将环境变量 `ANTIGRAVITY_INSTALL_DIR` 设为包含 `Antigravity.exe` 的目录。脚本优先用本机 Node.js 18+，没有时使用客户端内置的 Electron 运行时。
 
-### 2. 实时切换中英文
-- 在 Antigravity 2.0 窗口内随时按下 **`Ctrl+Alt+L`**，可在“中文界面”与“原版英文界面”之间无刷新瞬时切换。
+## 词典与个人翻译
 
-### 3. Antigravity 官方更新后如何适配？
-- 当 Antigravity 自动更新到新版本后，新版本的官方 `app.asar` 会覆盖旧文件（外置词典与自定义词条不会丢失）。
-- 只需退出 Antigravity 后再次双击 **`patch.bat`**（或执行 `node cli.mjs check-update` 检测），即可在数秒内完成新版本适配；新版界面新增的未收录英文词条会平滑保留英文，不会白屏或报错。
-- **无感自动适配（推荐）**：也可以直接双击 **`launch-zh.bat`**（或为其创建桌面快捷方式）作为日常启动入口。启动前脚本会自动执行检测，如发现官方刚更新且尚未启动主程序，会自动在 1~2 秒内重打补丁后再打开 Antigravity 2.0；同时每 24 小时会在后台静默检查本仓库 [GitHub Releases](https://github.com/mop74720-commits/antigravity-zh-patch/releases)，如有新版词库即自动下载校验并热更新到本机（绝不阻塞启动）。
+基础词典来自 [yiheng8023/antigravity-chinese](https://github.com/yiheng8023/antigravity-chinese)（MIT）。本项目筛选静态词条和动态规则，再按界面场景补充译法。例如，`Creating Fork...` 在对话中显示为「正在创建对话分支…」。未收录的文字保留原文。
 
-### 4. 一键还原为官方原版
-- 退出 Antigravity 2.0 后，双击运行 **`restore.bat`**（或执行 `node cli.mjs restore`）。
+**改一个译法**：打开 `%USERPROFILE%\.antigravity-zh\dicts\custom.json`，将需要的英文和译文加入现有 JSON 对象。例如：
 
----
+```json
+{
+  "New Conversation": "新对话",
+  "Extensions": "扩展程序"
+}
+```
 
-## 自定义翻译与词典微调
+个人词条最后加载，优先于默认界面词典。保存后按 `Ctrl+R` 或重启窗口。请把个人修改放在 `custom.json` 中，其他随包词典可能在同步时更新。
 
-外置词典位于 `%USERPROFILE%\.antigravity-zh\dicts\`：
-- `00_community_zh.json` 与 `regex_rules.json`：默认采用 MIT 授权的 `yiheng8023/antigravity-chinese` 词库经清洗、严格锚定与去重合并生成；本仓库已配置 GitHub Actions 每日定时自动巡检上游 MIT 词库，检测到新增或优化词条且通过全部自动化测试后会自动提交并发布新版 Release 压缩包，你也可以随时双击 **`update-dicts.bat`**、执行 `node cli.mjs update-dicts` 或 `node cli.mjs sync-release-dicts --force` 从 Release 拉取最新词库（仅做纯 JSON 清洗解析，绝不执行任何外部脚本）。
-- 如需在本机个人环境中补充更多社区词条，可执行 `node cli.mjs update-dicts --all-sources`：该模式额外合并 `qqxpee/antigravity2-cn` 与 `Silas-02/antigravity-desktop-cn` 的词条（重叠时以 MIT 词库优先），**仅写入你本机的 `%USERPROFILE%\.antigravity-zh\dicts\`**，不会修改本仓库，并在更新前自动备份上一版到 `%USERPROFILE%\.antigravity-zh\backups\00_community_zh.prev.json`。
-- `custom.json`：你的个人自定义翻译（优先级最高，执行 `patch`、`sync-dicts`、`update-dicts` 或自动从 Release 同步时**永远保留不覆盖**）。
-- `config.json`：可调整 `enabled`（开关）、`translateMenus`（是否翻译原生菜单与托盘）、`collectUntranslated`（自动收集未译词条）、`autoUpdateDicts`（通过 `launch-zh.bat` 启动时每 24 小时后台自动从 GitHub Releases 同步最新词库，默认开启，设为 `false` 可关闭）及 `autoUpdateIncludeAllSources`（同步后是否自动叠加本机 `--all-sources` 扩展词条）。
+### 词典如何更新？
 
-修改词典（`dicts/*.json`）后无需重新打补丁，在窗口按 `Ctrl+R` 刷新或重启窗口即可生效；若修改了 `config.json` 中的 `translateMenus`，需完全重启一次 Antigravity 2.0 主进程后生效。
+- **日常自动更新**：中文启动脚本默认每隔至少 24 小时在后台检查一次本项目的 GitHub Release。需要更新或修复时下载压缩包，只提取词典，不运行包内的脚本。下次刷新或重启窗口后生效。
+- **手动更新社区词典**：`update-dicts.bat` 直接读取上游 MIT 词库，更新解压目录和本机词典。只想更新本机可用 `update-dicts.bat --local-only`；`update-dicts.bat --all-sources` 还会合并其他社区来源，仅供本机使用。
+- **手动重下 Release 词典**：已安装 Node.js 时，在解压目录执行 `node cli.mjs sync-release-dicts --force`。这会忽略冷却及版本检查，可能替换手动同步的社区词条，但保留 `custom.json`。自动更新关闭时，此命令也会跳过。
 
----
+设置文件位于 `%USERPROFILE%\.antigravity-zh\config.json`：
 
-## 开源许可证与第三方声明
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `enabled` | `true` | 启用界面汉化 |
+| `translateMenus` | `true` | 翻译部分原生菜单和托盘文字，修改后需完全重启客户端 |
+| `autoUpdateDicts` | `true` | 允许从 GitHub Release 同步词典；设为 `false` 可关闭 |
+| `autoUpdateIncludeAllSources` | `false` | 每次同步 Release 后再合并个人扩展来源 |
+| `collectUntranslated` | `false` | 将未译文字记录到本机 `untranslated.json`。分享前请检查是否包含私人内容 |
 
-- 本项目代码与默认分发词典采用 **MIT License**（详见 [LICENSE](./LICENSE)）。
-- 第三方社区词库版权与许可证原文见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)（致谢 `yiheng8023/antigravity-chinese`）。
+## 补丁会改动什么？
+
+这是面向 Windows 桌面端的非官方补丁。它会修改 `resources\app.asar` 的主进程入口，加载本地脚本翻译窗口界面、部分菜单和托盘文字。翻译在本机完成，不需要在线翻译服务。压缩包不捆绑运行时；首次使用时会另外保存一份原版 `app.asar`。
+
+- 原版备份保存在 `%USERPROFILE%\.antigravity-zh\backups\`，对应关系记录在 `manifest.json`。还原前请保留这两项。找不到与当前文件哈希唯一匹配的原版，或备份校验失败时，工具会停止还原。
+- 客户端仍在运行、检测到不兼容的 Electron ASAR 完整性校验，或文件无法安全替换时，补丁可能无法应用。请查看 `patch.bat` 的提示，不要强行替换文件。
+- 新版客户端的界面和加载方式可能变化。反馈问题时，请附客户端版本、补丁版本、操作步骤和已遮挡私人信息的截图。
+
+## 开发与许可
+
+仓库不依赖第三方 npm 包。安装 Node.js 后执行 `npm test`，可在临时目录验证打补丁、更新、还原和词典同步；Windows 下还会测试快捷方式。自动化测试不等同于实际界面的翻译覆盖率测试。
+
+代码与默认分发词典采用 [MIT 许可证](./LICENSE)。社区词库的版权、许可原文及可选来源见 [第三方声明](./THIRD_PARTY_NOTICES.md)。

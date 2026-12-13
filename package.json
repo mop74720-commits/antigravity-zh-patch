@@ -1,7 +1,7 @@
 {
   "name": "antigravity-zh-patch",
-  "version": "1.0.5",
-  "description": "Antigravity 2.0 桌面端纯渲染层 DOM 汉化补丁工具（零依赖、可逆还原、外置词典、更新自动检测与安全中止）",
+  "version": "1.0.6",
+  "description": "Antigravity 2.0 Windows 轻量中文补丁。双击桌面快捷方式启动，无需另装 Node.js，无额外常驻服务。支持客户端更新后自动补回汉化、社区词典同步、中英切换和原版还原。",
   "type": "module",
   "private": true,
   "scripts": {

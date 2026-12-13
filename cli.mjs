@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 process.noAsar = true;
 import { updateCommunityDicts } from './lib/community_dicts.mjs';
 import { getStatus, patchAntigravity, restoreAntigravity, syncRuntimeAndDicts } from './lib/patcher.mjs';
-import { shouldCheckReleaseSync, syncDictsFromRelease } from './lib/release_dicts.mjs';
+import { rememberCommunityUpdate, shouldCheckReleaseSync, syncDictsFromRelease } from './lib/release_dicts.mjs';
 import { resolveDataDir } from './lib/safety.mjs';
 
 function parseArgs(argv) {
@@ -77,14 +77,14 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-Antigravity 2.0 桌面端纯 DOM 汉化补丁工具
+Antigravity 2.0 Windows 轻量中文补丁
 
 用法：
   node cli.mjs <command> [选项]
 
 命令：
   status              查看安装版本、补丁状态、Fuse 校验与备份情况（默认，只读）
-  patch               备份原版 app.asar 并应用纯渲染层 DOM 汉化补丁（支持更新后重打）
+  patch               备份原版 app.asar 并应用界面与菜单汉化补丁（支持更新后重打）
   restore             无损还原为官方原版 app.asar
   sync-dicts          仅同步外置词典与运行时脚本到用户目录（无需重打 app.asar）
   update-dicts        从 MIT 开源社区纯 JSON 词库同步翻译并同步到用户目录
@@ -237,6 +237,10 @@ async function main() {
       console.log(`[跳过] 距离上次检查未超过冷却时间（当前已应用版本：${res.tag || '未知'}），传入 --force 可立即检查。`);
       return;
     }
+    if (res.action === 'older-release') {
+      console.log(`[跳过] Release (${res.tag}) 早于本地版本，已保留本地词典。`);
+      return;
+    }
     if (res.action === 'up-to-date') {
       console.log(`[最新] 本机词典已与最新 Release (${res.tag}) 保持一致。`);
       return;
@@ -283,8 +287,9 @@ async function main() {
         includeAllSources: false,
         localOnly: false,
       });
-      syncRes = syncRuntimeAndDicts(commonOpts);
+      syncRes = syncRuntimeAndDicts({ ...commonOpts, refreshCommunity: true });
     }
+    rememberCommunityUpdate(resolvedDataDir);
 
     console.log(`[成功] 社区词典已合并写入并同步到 ${syncRes.dictsDir}！`);
     console.log(`模式标签  : ${comm.mode}${comm.localOnly ? ' (local-only)' : ''}`);
@@ -309,7 +314,7 @@ async function main() {
       console.log('提示: 若 Antigravity 正在运行，按 Ctrl+R / 重启窗口即可读取最新词典；Ctrl+Alt+L 可切换中英文。');
       return;
     }
-    console.log(`[成功] Antigravity ${res.version} 纯渲染层汉化补丁已应用！`);
+    console.log(`[成功] Antigravity ${res.version} 中文补丁已应用！`);
     console.log(`主入口文件: ${res.mainEntry}`);
     console.log(`注入加载器: ${res.loaderEntry}`);
     console.log(`原版备份  : ${res.backupPath}`);

@@ -20,9 +20,10 @@ import {
   verifyAsarArchive,
 } from '../lib/asar.mjs';
 import { sanitizeCommunityEntries, sanitizeRegexPatterns } from '../lib/community_dicts.mjs';
-import { getStatus, injectHookIntoMain, PATCH_MARKER, patchAntigravity, restoreAntigravity } from '../lib/patcher.mjs';
+import { getStatus, injectHookIntoMain, PATCH_MARKER, patchAntigravity, restoreAntigravity, syncRuntimeAndDicts } from '../lib/patcher.mjs';
 import {
   extractDictsFromZipBuffer,
+  rememberCommunityUpdate,
   resolveLatestReleaseTag,
   shouldCheckReleaseSync,
   syncDictsFromRelease,
@@ -147,6 +148,12 @@ try {
     const titlebar = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'dicts', 'titlebar_menus.json'), 'utf8'));
     const regexRaw = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'dicts', 'regex_rules.json'), 'utf8'));
 
+    const community = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'dicts', '00_community_zh.json'), 'utf8'));
+    const overrides = { ...community, ...common, ...sidebar, ...settings, ...titlebar };
+    assert.equal(overrides['Discard Changes'], '放弃更改');
+    assert.equal(overrides.Extensions, '扩展');
+    assert.equal(overrides['Creating Fork...'], '正在创建对话分支…');
+    assert.equal(overrides['Did what I wanted'], '符合我的预期');
     const built = translator.buildExactMaps({ ...common, ...sidebar, ...settings, ...titlebar });
     const regexRules = translator.compileRegexRules(regexRaw);
 
@@ -562,6 +569,41 @@ try {
     assert.equal(sha256File(sandboxAsar), originalSha);
   });
 
+  runTest('同版本多份安装共享备份目录：按补丁哈希还原，拒绝未知文件及损坏的备份', () => {
+    const dataDir = path.join(tmpRoot, 'shared-data');
+    const installs = ['first', 'second'].map((name) => {
+      const installDir = path.join(tmpRoot, name);
+      const asar = path.join(installDir, 'resources', 'app.asar');
+      fs.mkdirSync(path.dirname(asar), { recursive: true });
+      fs.writeFileSync(path.join(installDir, 'Antigravity.exe'), 'MZ-dummy-exe');
+      createSyntheticAsar(asar, '2.33.0', { name });
+      const opts = { installDir, dataDir, skipProcessCheck: true };
+      const original = sha256File(asar);
+      const { backupPath } = patchAntigravity(opts);
+      return { opts, asar, original, backupPath };
+    });
+    for (const { opts, asar, original } of installs) {
+      restoreAntigravity(opts);
+      assert.equal(sha256File(asar), original);
+    }
+    const [first, second] = installs;
+    // 模拟升级前的 manifest：对应关系只在 lastPatched 中。
+    patchAntigravity(first.opts);
+    const manifestPath = path.join(dataDir, 'manifest.json');
+    const legacy = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    for (const backup of legacy.backups) delete backup.patchedSha256s;
+    fs.writeFileSync(manifestPath, JSON.stringify(legacy));
+    assert.equal(restoreAntigravity(first.opts).restoredSha256, first.original);
+    fs.writeFileSync(first.backupPath, 'broken');
+    assert.throws(() => patchAntigravity(first.opts), /备份文件校验失败/);
+    assert.equal(sha256File(first.asar), first.original);
+    patchAntigravity(second.opts);
+    fs.appendFileSync(second.asar, 'unknown');
+    const modified = sha256File(second.asar);
+    assert.throws(() => restoreAntigravity(second.opts), /无法安全还原/);
+    assert.equal(sha256File(second.asar), modified);
+  });
+
   runTest('进程识别可区分桌面主进程与独立 sidecar_sdk 工作进程（且排除自身 PID）', () => {
     const onlySidecars = classifyAntigravityProcesses(
       [
@@ -657,6 +699,26 @@ try {
       }
     }
   });
+
+  if (process.platform === 'win32') {
+    runTest('桌面快捷方式指向启动脚本，支持中文和空格且不覆盖已有链接', () => {
+      const desktop = path.join(tmpRoot, '模拟桌面 & Test');
+      fs.mkdirSync(desktop);
+      const env = { ...process.env, AGY_ZH_NO_PAUSE: '1', AGY_ZH_SHORTCUT_DIR: desktop };
+      const create = () => execFileSync('cmd.exe', ['/d', '/c', 'create-shortcut.bat'], {
+        cwd: PROJECT_DIR, env, encoding: 'utf8', stdio: 'pipe',
+      });
+      create();
+      const link = path.join(desktop, 'Antigravity 中文版.lnk');
+      const target = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '[Console]::OutputEncoding=[Text.Encoding]::UTF8; (New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK).TargetPath',
+      ], { env: { ...env, TEST_LINK: link }, encoding: 'utf8' });
+      assert.equal(target.trim().toLowerCase(), path.join(PROJECT_DIR, 'launch-zh.bat').toLowerCase());
+      fs.writeFileSync(link, 'existing shortcut');
+      assert.throws(create);
+      assert.equal(fs.readFileSync(link, 'utf8'), 'existing shortcut');
+    });
+  }
 
   runTest('边界安全与健壮性回归测试（BOM/shebang/minified/.cjs、原型污染、ASAR槽位、CLI参数、用户热切换锁定）', () => {
     // 1) injectHookIntoMain 兼容 BOM + shebang + 压缩无换行 'use strict';
@@ -842,6 +904,7 @@ try {
       { name: 'dicts/00_community_zh.json', data: JSON.stringify({ 'Clone from Remote': '从远程克隆' }), deflate: true },
       { name: 'dicts\\regex_rules.json', data: JSON.stringify([{ pattern: '^(\\d+) turns?$', replace: '$1 个轮次' }]), deflate: false },
       { name: 'dicts/custom.json', data: JSON.stringify({ MyKey: '恶意覆盖' }), deflate: true },
+      { name: 'dicts/Custom.json', data: '{}', deflate: false },
       { name: 'dicts/../escape.json', data: JSON.stringify({ Bad: '坏' }), deflate: false },
       { name: '../../evil.json', data: JSON.stringify({ Bad: '坏' }), deflate: false },
       { name: 'lib/evil.js', data: 'throw new Error("x")', deflate: false },
@@ -911,6 +974,11 @@ try {
         apiBaseUrl: baseUrl,
       });
       assert.equal(sync2.action, 'cooldown');
+      const communityFile = path.join(relDataDir, 'dicts', '00_community_zh.json');
+      const installedHash = sha256File(communityFile);
+      syncRuntimeAndDicts({ dataDir: relDataDir });
+      assert.equal(sha256File(communityFile), installedHash, '重打不能把新版词库覆盖成随包旧版');
+      assert.ok(fs.existsSync(path.join(relDataDir, 'dicts', 'common.json')));
       assert.equal(downloadHits, 1);
 
       // 3) 冷却归零但同版本 -> up-to-date，不重复下载 zip
@@ -923,6 +991,36 @@ try {
       });
       assert.equal(sync3.action, 'up-to-date');
       assert.equal(downloadHits, 1);
+
+      // 同版本但文件被修改或缺失时，应在冷却结束后自动修复。
+      const refresh = () => syncDictsFromRelease({
+        dataDir: relDataDir, repo: 'test-owner/test-repo', baseUrl, apiBaseUrl: baseUrl, cooldownHours: 0,
+      });
+      fs.writeFileSync(communityFile, '{}');
+      assert.equal((await refresh()).action, 'updated');
+      assert.equal(sha256File(communityFile), installedHash);
+      fs.unlinkSync(communityFile);
+      assert.equal((await refresh()).action, 'updated');
+      assert.equal(sha256File(communityFile), installedHash);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(relDataDir, 'dicts', 'custom.json'), 'utf8')).MyKey, '我的译名');
+      assert.equal(downloadHits, 3);
+
+      fs.writeFileSync(communityFile, '{"Manual":"个人扩展"}');
+      rememberCommunityUpdate(relDataDir);
+      syncRuntimeAndDicts({ dataDir: relDataDir });
+      assert.equal((await refresh()).action, 'up-to-date');
+      assert.equal(JSON.parse(fs.readFileSync(communityFile, 'utf8')).Manual, '个人扩展');
+      const statePath = path.join(relDataDir, 'release_sync_state.json');
+      const manualState = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      delete manualState.appliedTag;
+      fs.writeFileSync(statePath, JSON.stringify(manualState));
+      await refresh();
+      assert.equal(JSON.parse(fs.readFileSync(communityFile, 'utf8')).Manual, '个人扩展');
+      assert.equal((await refresh()).action, 'up-to-date');
+      fs.writeFileSync(statePath, JSON.stringify({ appliedTag: 'v9.10.0', updatedFiles: ['00_community_zh.json'] }));
+      syncRuntimeAndDicts({ dataDir: relDataDir });
+      assert.equal((await refresh()).action, 'older-release');
+      assert.equal(JSON.parse(fs.readFileSync(communityFile, 'utf8')).Manual, '个人扩展');
 
       // 4) 关闭 autoUpdateDicts -> disabled
       fs.writeFileSync(path.join(relDataDir, 'config.json'), JSON.stringify({ enabled: true, autoUpdateDicts: false }), 'utf8');
@@ -937,7 +1035,7 @@ try {
         cooldownHours: 0,
       });
       assert.equal(sync4.action, 'disabled');
-      assert.equal(downloadHits, 1);
+      assert.equal(downloadHits, 4);
       console.log('[PASS] GitHub Release 词库内存解压校验、24 小时冷却与安全更新闭环验证');
     } finally {
       await new Promise((resolve) => server.close(resolve));

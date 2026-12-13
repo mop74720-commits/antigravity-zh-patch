@@ -151,7 +151,7 @@ async function runFinalizeZip(zipPath, extractedDir, notesOutPath) {
     throw new Error('用法: node sync_release_meta.mjs finalize-zip <zipPath> <extractedDir> <notesOutPath>');
   }
 
-  for (const rel of ['LICENSE', 'THIRD_PARTY_NOTICES.md', path.join('test', 'verify.mjs')]) {
+  for (const rel of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'create-shortcut.bat', 'launch-zh.bat', path.join('test', 'verify.mjs')]) {
     if (!fs.existsSync(path.join(extractedDir, rel))) {
       throw new Error(`压缩包缺少必需文件：${rel}`);
     }
@@ -186,7 +186,9 @@ async function runFinalizeZip(zipPath, extractedDir, notesOutPath) {
   const regexDeltaStr = regexDelta >= 0 ? `+${regexDelta}` : `${regexDelta}`;
 
   const lines = [
-    `## Antigravity 2.0 桌面端纯渲染层汉化补丁 ${tag}`,
+    `## Antigravity 2.0 Windows 轻量中文补丁 ${tag}`,
+    '',
+    '完整解压后双击 `create-shortcut.bat`，以后从桌面「Antigravity 中文版」启动即可。无需另装 Node.js。',
     '',
     '### 本次自动词库同步摘要',
     `- **静态 MIT 词条变化**：新增 **${added}** 条 / 更新 **${updated}** 条 / 移除 **${removed}** 条`,

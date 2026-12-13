@@ -702,18 +702,27 @@ try {
 
   if (process.platform === 'win32') {
     runTest('桌面快捷方式指向启动脚本，支持中文和空格且不覆盖已有链接', () => {
-      const desktop = path.join(tmpRoot, '模拟桌面 & Test');
+      // 中文和西文代码页都不能完整表示这两个路径，不能依赖系统默认 ANSI 编码。
+      const desktop = path.join(tmpRoot, '模拟桌面 & Test 🌐');
+      const toolDir = path.join(tmpRoot, '汉化工具 & Test 🌐');
       fs.mkdirSync(desktop);
+      fs.mkdirSync(path.join(toolDir, 'lib'), { recursive: true });
+      for (const name of ['create-shortcut.bat', 'launch-zh.bat', 'lib/Shortcut.cs']) {
+        fs.copyFileSync(path.join(PROJECT_DIR, name), path.join(toolDir, name));
+      }
       const env = { ...process.env, AGY_ZH_NO_PAUSE: '1', AGY_ZH_SHORTCUT_DIR: desktop };
       const create = () => execFileSync('cmd.exe', ['/d', '/c', 'create-shortcut.bat'], {
-        cwd: PROJECT_DIR, env, encoding: 'utf8', stdio: 'pipe',
+        cwd: toolDir, env, encoding: 'utf8', stdio: 'pipe',
       });
       create();
       const link = path.join(desktop, 'Antigravity 中文版.lnk');
+      assert.deepEqual(fs.readdirSync(desktop), [path.basename(link)]);
       const target = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        '[Console]::OutputEncoding=[Text.Encoding]::UTF8; (New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK).TargetPath',
-      ], { env: { ...env, TEST_LINK: link }, encoding: 'utf8' });
-      assert.equal(target.trim().toLowerCase(), path.join(PROJECT_DIR, 'launch-zh.bat').toLowerCase());
+        '$ErrorActionPreference = "Stop"; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false);',
+        '$folder = (New-Object -ComObject Shell.Application).NameSpace($env:AGY_ZH_SHORTCUT_DIR);',
+        '$folder.ParseName($env:TEST_LINK_NAME).GetLink.Path',
+      ], { env: { ...env, TEST_LINK_NAME: path.basename(link) }, encoding: 'utf8' });
+      assert.equal(fs.realpathSync(target.trim()), fs.realpathSync(path.join(toolDir, 'launch-zh.bat')));
       fs.writeFileSync(link, 'existing shortcut');
       assert.throws(create);
       assert.equal(fs.readFileSync(link, 'utf8'), 'existing shortcut');

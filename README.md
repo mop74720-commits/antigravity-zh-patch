@@ -2,9 +2,9 @@
 
 **设置一次，以后双击桌面的「Antigravity 中文版」就能用。** 无需另装 Node.js，也没有额外的常驻服务。客户端更新后，从这个快捷方式启动会自动检查，必要时重新应用汉化。
 
-[**下载 Windows 压缩包**](https://github.com/mop74720-commits/antigravity-zh-patch/releases/latest/download/antigravity-zh-patch-win.zip) · [版本记录](https://github.com/mop74720-commits/antigravity-zh-patch/releases) · [反馈漏译或问题](https://github.com/mop74720-commits/antigravity-zh-patch/issues)
+[**下载 Windows 压缩包**](https://github.com/moprodna/antigravity-zh-patch/releases/latest/download/antigravity-zh-patch-win.zip) · [版本记录](https://github.com/moprodna/antigravity-zh-patch/releases) · [反馈漏译或问题](https://github.com/moprodna/antigravity-zh-patch/issues)
 
-[![CI](https://github.com/mop74720-commits/antigravity-zh-patch/actions/workflows/ci.yml/badge.svg)](https://github.com/mop74720-commits/antigravity-zh-patch/actions/workflows/ci.yml)
+[![CI](https://github.com/moprodna/antigravity-zh-patch/actions/workflows/ci.yml/badge.svg)](https://github.com/moprodna/antigravity-zh-patch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 ## 第一次使用

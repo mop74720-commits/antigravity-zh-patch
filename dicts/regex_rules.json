@@ -148,6 +148,398 @@
     "replace": "$1 个项目"
   },
   {
+    "pattern": "^Could not import cookies for (\\S+)\\.$",
+    "replace": "无法为 $1 导入 Cookie。"
+  },
+  {
+    "pattern": "^Import cookies from Chrome \\((\\S+)\\)$",
+    "replace": "从 Chrome 导入 Cookie（$1）"
+  },
+  {
+    "pattern": "^No cookies found for (\\S+) in Chrome\\.$",
+    "replace": "在 Chrome 中未找到 $1 的 Cookie。"
+  },
+  {
+    "pattern": "^Chrome blocked cookie access while running\\. Open (\\S+) in Chrome, turn on remote debugging, then try again\\.$",
+    "replace": "Chrome 运行时阻止了对 Cookie 的访问。请在 Chrome 中打开 $1，启用远程调试后重试。"
+  },
+  {
+    "pattern": "^Add bundle (?!installs [\\d,]+ plugins?\\b)(.+)$",
+    "replace": "添加组合包 $1"
+  },
+  {
+    "pattern": "^Adding plugins from (.+)$",
+    "replace": "正在添加组合包 $1 中的插件"
+  },
+  {
+    "pattern": "^Show ([\\d,]+) earlier steps?$",
+    "replace": "显示之前的 $1 个步骤"
+  },
+  {
+    "pattern": "^([\\d,]+) insertions? \\(\\+\\)$",
+    "replace": "新增 $1 行 (+)"
+  },
+  {
+    "pattern": "^([\\d,]+) deletions? \\(-\\)$",
+    "replace": "删除 $1 行 (-)"
+  },
+  {
+    "pattern": "^Unable to load PDF: (.+)$",
+    "replace": "无法加载 PDF：$1"
+  },
+  {
+    "pattern": "^There was an error determining the code changes that this undo action will make: (.+)$",
+    "replace": "无法确定此次撤销将更改哪些代码，错误信息为 $1"
+  },
+  {
+    "pattern": "^Requesting permission to read (.+)$",
+    "replace": "正在请求读取 $1 的权限"
+  },
+  {
+    "pattern": "^Requesting permission to write (.+)$",
+    "replace": "正在请求写入 $1 的权限"
+  },
+  {
+    "pattern": "^Requesting permission to run \\(unsandboxed\\) (.+)$",
+    "replace": "正在请求在沙箱外运行 $1 的权限"
+  },
+  {
+    "pattern": "^Requesting permission to run (.+)$",
+    "replace": "正在请求运行 $1 的权限"
+  },
+  {
+    "pattern": "^Requesting permission to use (.+)$",
+    "replace": "正在请求使用 $1 的权限"
+  },
+  {
+    "pattern": "^Requesting permission to download from (.+)$",
+    "replace": "正在请求从 $1 下载的权限"
+  },
+  {
+    "pattern": "^Requesting permission to grant administrator access for (.+)$",
+    "replace": "正在请求授予 $1 管理员权限"
+  },
+  {
+    "pattern": "^Yes, save rule for '(.+)' in this conversation$",
+    "replace": "是，在此会话中保存“$1”的规则"
+  },
+  {
+    "pattern": "^Yes, save rule for '(.+)' globally$",
+    "replace": "是，全局保存“$1”的规则"
+  },
+  {
+    "pattern": "^Yes, allow (\\S+) in this conversation$",
+    "replace": "是，在此会话中允许 $1"
+  },
+  {
+    "pattern": "^Yes, always allow (\\S+)$",
+    "replace": "是，始终允许 $1"
+  },
+  {
+    "pattern": "^Conflicts with your configured Ask permission: (.+)$",
+    "replace": "与您配置的“询问”权限冲突，详情为 $1"
+  },
+  {
+    "pattern": "^Automatically create a new (.+?) workspace when the conversation starts, Worktree from (.+?), and reuse (.+)$",
+    "replace": "会话开始时自动创建新的 $1 工作区，基于 $2 创建工作树，并复用 $3"
+  },
+  {
+    "pattern": "^Automatically create a new (.+?) workspace when the conversation starts, Worktree from (.+)$",
+    "replace": "会话开始时自动创建新的 $1 工作区，基于 $2 创建工作树"
+  },
+  {
+    "pattern": "^Total media size exceeds ([\\d.,]+)MB limit$",
+    "replace": "媒体总大小超出 $1 MB 的限制"
+  },
+  {
+    "pattern": "^Allow stays disabled until (.+) verifies this app\\. You can wait, retry, or deny\\.$",
+    "replace": "在 $1 验证此应用前，“允许”将保持禁用。您可以等待、重试或拒绝。"
+  },
+  {
+    "pattern": "^Couldn’t verify this app with (.+)\\. Allow stays disabled — retry or deny\\.$",
+    "replace": "无法通过 $1 验证此应用。“允许”仍处于禁用状态，请重试或拒绝。"
+  },
+  {
+    "pattern": "^Couldn’t verify this app with (.+)\\. Allow stays disabled — deny this request\\.$",
+    "replace": "无法通过 $1 验证此应用。“允许”仍处于禁用状态，请拒绝此请求。"
+  },
+  {
+    "pattern": "^Always isn't offered for (.+): it can reach your messages, files, or the web\\.$",
+    "replace": "$1 可以访问您的消息、文件或网络，因此不提供“始终允许”选项。"
+  },
+  {
+    "pattern": "^Open (.+) to review and allow this action\\.$",
+    "replace": "打开 $1 以审查并允许此操作。"
+  },
+  {
+    "pattern": "^Maximum ([\\d,]+) attachments? reached$",
+    "replace": "附件数量已达上限（$1 个）"
+  },
+  {
+    "pattern": "^Your network's proxy blocked voice dictation\\. Ask your admin to allow connections to (\\S+)\\.$",
+    "replace": "当前网络的代理阻止了语音听写。请联系管理员，允许连接到 $1。"
+  },
+  {
+    "pattern": "^Your network blocked voice dictation\\. Ask your admin to allow HTTP/2 to (\\S+)\\.$",
+    "replace": "当前网络阻止了语音听写。请联系管理员，允许通过 HTTP/2 访问 $1。"
+  },
+  {
+    "pattern": "^Your network blocked voice dictation\\. Ask your admin to exempt (\\S+) from TLS inspection\\.$",
+    "replace": "当前网络阻止了语音听写。请联系管理员，将 $1 排除在 TLS 检查之外。"
+  },
+  {
+    "pattern": "^Your network blocked voice dictation\\. Ask your admin to allow HTTP/2 to (\\S+) and exempt it from TLS inspection\\.$",
+    "replace": "当前网络阻止了语音听写。请联系管理员，允许通过 HTTP/2 访问 $1，并将其排除在 TLS 检查之外。"
+  },
+  {
+    "pattern": "^Resuming environment to load (.+)$",
+    "replace": "正在恢复环境以加载 $1"
+  },
+  {
+    "pattern": "^Resume environment to load (.+)$",
+    "replace": "恢复环境以加载 $1"
+  },
+  {
+    "pattern": "^Show ([\\d,]+) more$",
+    "replace": "再显示 $1 项"
+  },
+  {
+    "pattern": "^([\\d,]+) plugins?\\. All plugins in this bundle are blocked by organization policy\\.$",
+    "replace": "共 $1 个插件。组织策略已阻止此组合包中的所有插件。"
+  },
+  {
+    "pattern": "^([\\d,]+) plugins?\\. Remaining plugins are blocked by organization policy\\.$",
+    "replace": "共 $1 个插件。组织策略已阻止其余插件。"
+  },
+  {
+    "pattern": "^([\\d,]+) plugins?\\.?$",
+    "replace": "$1 个插件"
+  },
+  {
+    "pattern": "^Add bundle installs ([\\d,]+) plugins?; the ones you already have stay as they are\\.$",
+    "replace": "添加此组合包将安装 $1 个插件，已安装的插件保持不变。"
+  },
+  {
+    "pattern": "^Add bundle installs ([\\d,]+) plugins?\\.$",
+    "replace": "添加此组合包将安装 $1 个插件。"
+  },
+  {
+    "pattern": "^([\\d,]+) plugins? blocked by organization policy (?:is|are) skipped\\.$",
+    "replace": "将跳过组织策略阻止的 $1 个插件。"
+  },
+  {
+    "pattern": "^Include (.+) in bundle$",
+    "replace": "将 $1 包含在组合包中"
+  },
+  {
+    "pattern": "^All plugins in this bundle are blocked by organization policy: (.+)$",
+    "replace": "组织策略已阻止此组合包中的所有插件，原因：$1"
+  },
+  {
+    "pattern": "^Remaining plugins in this bundle are blocked by organization policy: (.+)$",
+    "replace": "组织策略已阻止此组合包中的其余插件，原因：$1"
+  },
+  {
+    "pattern": "^Added (.+), but it failed to start$",
+    "replace": "已添加 $1，但启动失败"
+  },
+  {
+    "pattern": "^An MCP server with this URL is already configured: (.+)\\.$",
+    "replace": "使用此网址的 MCP 服务器已配置（$1）。"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) plugins?; ([\\d,]+) paused to review changes$",
+    "replace": "已更新 $1 个插件，其中 $2 个已暂停，等待审查更改"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) plugins?$",
+    "replace": "已更新 $1 个插件"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) of ([\\d,]+), ([\\d,]+) failed: (.+)$",
+    "replace": "已更新 $1 个，共 $2 个。$3 个更新失败，原因：$4"
+  },
+  {
+    "pattern": "^([\\d,]+) updates? failed: (.+)$",
+    "replace": "$1 个更新失败，原因：$2"
+  },
+  {
+    "pattern": "^Setup required to finish updating ([\\d,]+) plugins?$",
+    "replace": "有 $1 个插件需要完成设置才能更新"
+  },
+  {
+    "pattern": "^([\\d,]+) plugin updates? available$",
+    "replace": "有 $1 个插件可更新"
+  },
+  {
+    "pattern": "^([\\d,]+) auto-updated plugins? needs? setup$",
+    "replace": "有 $1 个自动更新的插件需要设置"
+  },
+  {
+    "pattern": "^([\\d,]+) plugins? auto-updated$",
+    "replace": "已自动更新 $1 个插件"
+  },
+  {
+    "pattern": "^([\\d,]+) updates? available$",
+    "replace": "有 $1 项更新"
+  },
+  {
+    "pattern": "^Update all ([\\d,]+) plugins?$",
+    "replace": "更新全部 $1 个插件"
+  },
+  {
+    "pattern": "^([\\d,]+) auto-updated · ([\\d,]+) needs? setup$",
+    "replace": "已自动更新 $1 个 · $2 个需要设置"
+  },
+  {
+    "pattern": "^([\\d,]+) auto-updated$",
+    "replace": "已自动更新 $1 个"
+  },
+  {
+    "pattern": "^([\\d,]+) cookies?$",
+    "replace": "$1 个 Cookie"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? from Chrome (.+?) and reloaded (\\S+)\\.$",
+    "replace": "已从 Chrome 个人资料“$2”导入 $1 个 Cookie，并重新加载 $3。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? from Chrome and reloaded (\\S+)\\.$",
+    "replace": "已从 Chrome 导入 $1 个 Cookie，并重新加载 $2。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? for 1 site; couldn't import (.+)\\.$",
+    "replace": "已为 1 个网站导入 $1 个 Cookie，无法为以下网站导入：$2。"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) sites?; couldn't import (.+)\\.$",
+    "replace": "已更新 $1 个网站，无法为以下网站导入：$2。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? for (\\S+) from Chrome (.+?)\\. No cookies found for (.+) in Chrome\\.$",
+    "replace": "已从 Chrome 个人资料“$3”为 $2 导入 $1 个 Cookie。在 Chrome 中未找到以下网站的 Cookie：$4。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? for (\\S+) from Chrome\\. No cookies found for (.+) in Chrome\\.$",
+    "replace": "已从 Chrome 为 $2 导入 $1 个 Cookie。在 Chrome 中未找到以下网站的 Cookie：$3。"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) sites?\\. No cookies found for (.+) in Chrome\\.$",
+    "replace": "已更新 $1 个网站。在 Chrome 中未找到以下网站的 Cookie：$2。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? for (\\S+) from Chrome (.+)\\.$",
+    "replace": "已从 Chrome 个人资料“$3”为 $2 导入 $1 个 Cookie。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? for (\\S+) from Chrome\\.$",
+    "replace": "已从 Chrome 为 $2 导入 $1 个 Cookie。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? from Chrome (.+)\\.$",
+    "replace": "已从 Chrome 个人资料“$2”导入 $1 个 Cookie。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies? from Chrome\\.$",
+    "replace": "已从 Chrome 导入 $1 个 Cookie。"
+  },
+  {
+    "pattern": "^Imported ([\\d,]+) cookies?\\.$",
+    "replace": "已导入 $1 个 Cookie。"
+  },
+  {
+    "pattern": "^Updated ([\\d,]+) sites?\\.$",
+    "replace": "已更新 $1 个网站。"
+  },
+  {
+    "pattern": "^Couldn't import cookies for ([\\d,]+) sites?\\. Try again\\.$",
+    "replace": "无法为 $1 个网站导入 Cookie，请重试。"
+  },
+  {
+    "pattern": "^Couldn't import cookies for (\\S+)\\. Try again\\.$",
+    "replace": "无法为 $1 导入 Cookie，请重试。"
+  },
+  {
+    "pattern": "^Bring rules, skills, MCP servers, and recent local chats from other coding apps into (.+)\\.$",
+    "replace": "将其他编程应用中的规则、技能、MCP 服务器和最近的本地会话导入 $1。"
+  },
+  {
+    "pattern": "^Configure remote control, network secrets, environment variables, and runtime settings for your local and (.+) environments\\.$",
+    "replace": "配置本地和 $1 环境的远程控制、网络密钥、环境变量及运行时设置。"
+  },
+  {
+    "pattern": "^([\\d,]+) remote devices? connected to this computer\\.$",
+    "replace": "已有 $1 台远程设备连接到此电脑。"
+  },
+  {
+    "pattern": "^Connected (\\d+) mins? ago$",
+    "replace": "$1 分钟前连接"
+  },
+  {
+    "pattern": "^Connected (\\d+) hrs? ago$",
+    "replace": "$1 小时前连接"
+  },
+  {
+    "pattern": "^Remote active \\((\\d+)\\)$",
+    "replace": "远程连接中（$1）"
+  },
+  {
+    "pattern": "^Unable to load image: (.+)$",
+    "replace": "无法加载图片：$1"
+  },
+  {
+    "pattern": "^Allow for (\\d+) hours?$",
+    "replace": "允许 $1 小时"
+  },
+  {
+    "pattern": "^Allow for (\\d+) minutes?$",
+    "replace": "允许 $1 分钟"
+  },
+  {
+    "pattern": "^Always allow '(.+)'$",
+    "replace": "始终允许“$1”"
+  },
+  {
+    "pattern": "^Automatically create new (.+?) and (.+?) workspaces when the conversation starts, and reuse (.+)$",
+    "replace": "会话开始时自动创建新的 $1 和 $2 工作区，并复用 $3"
+  },
+  {
+    "pattern": "^Automatically create new (.+?) and (.+?) workspaces when the conversation starts$",
+    "replace": "会话开始时自动创建新的 $1 和 $2 工作区"
+  },
+  {
+    "pattern": "^Automatically create a new (.+?) workspace when the conversation starts, and reuse (.+)$",
+    "replace": "会话开始时自动创建新的 $1 工作区，并复用 $2"
+  },
+  {
+    "pattern": "^Automatically create a new (.+?) workspace when the conversation starts$",
+    "replace": "会话开始时自动创建新的 $1 工作区"
+  },
+  {
+    "pattern": "^Searching (\\S+) for \"(.+)\"$",
+    "replace": "正在 $1 中搜索“$2”"
+  },
+  {
+    "pattern": "^Searched (\\S+) for \"(.+)\"$",
+    "replace": "已在 $1 中搜索“$2”"
+  },
+  {
+    "pattern": "^Always isn't offered for (.+): it runs as a standalone executable without an app bundle\\.$",
+    "replace": "$1 以独立可执行文件运行，没有应用包，因此不提供“始终允许”选项。"
+  },
+  {
+    "pattern": "^(.+) can't be controlled by Computer Use\\. Browser Use is disabled by your organization's administrator\\.$",
+    "replace": "计算机操作功能无法控制 $1。您的组织管理员已停用浏览器操作功能。"
+  },
+  {
+    "pattern": "^(.+) can't be controlled by Computer Use\\. Set up Browser Use in Browser Settings to handle web pages\\.$",
+    "replace": "计算机操作功能无法控制 $1。请在浏览器设置中配置浏览器操作功能以处理网页。"
+  },
+  {
+    "pattern": "^(.+) can't be controlled by Computer Use\\. Browser Use isn't available to handle web pages right now\\.$",
+    "replace": "计算机操作功能无法控制 $1。浏览器操作功能暂时无法处理网页。"
+  },
+  {
     "pattern": "^Select Sidebar Item ([1-9])$",
     "replace": "选择侧栏第 $1 项"
   },
@@ -182,6 +574,10 @@
   {
     "pattern": "^Worktree from (.+?), and reuse (.+)$",
     "replace": "从 $1 创建工作树，并复用 $2"
+  },
+  {
+    "pattern": "^Worktree from (.+)$",
+    "replace": "从 $1 创建工作树"
   },
   {
     "pattern": "^(\\d+) on for this conversation$",
@@ -608,7 +1004,7 @@
     "replace": "项目内"
   },
   {
-    "pattern": "^Updated\\s+(.*)$",
+    "pattern": "^Updated\\s+((?:.{1,48}, )?[^\\d,]{0,8}\\d{1,2}[:.：]\\d{2}(?:\\s*[^\\d,]{1,8})?)$",
     "replace": "更新于 $1"
   },
   {
@@ -1280,7 +1676,7 @@
     "replace": "播放倍速 $1x"
   },
   {
-    "pattern": "^Zoom (\\d+)%, reset to fit$",
+    "pattern": "^Zoom (\\d+(?:[.,]\\d+)?)%, reset to fit$",
     "replace": "缩放 $1%，点击重置为适应屏幕"
   },
   {
